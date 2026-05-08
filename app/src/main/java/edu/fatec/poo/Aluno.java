@@ -50,5 +50,13 @@ public class Aluno {
         this.nascimento = nascimento;
     }
 
-
+    @Override
+    public String toString() {
+        return "Aluno{" +
+                "id=" + id +
+                ", ra='" + ra + '\'' +
+                ", nome='" + nome + '\'' +
+                ", nascimento=" + nascimento +
+                '}';
+    }
 }
