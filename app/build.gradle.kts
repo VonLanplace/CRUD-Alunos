@@ -59,3 +59,7 @@ tasks.named<Test>("test") {
 tasks.named<JavaExec>("run") {
     notCompatibleWithConfigurationCache("O plugin JavaFX 0.1.0 ainda não suporta Configuration Cache nesta versão do Gradle")
 }
+
+tasks.withType<JavaCompile> {
+    options.compilerArgs.add("-Xlint")
+}

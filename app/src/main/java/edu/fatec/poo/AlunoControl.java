@@ -1,29 +1,317 @@
 package edu.fatec.poo;
 
+import javafx.beans.property.*;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
+import javafx.scene.control.Alert;
 
+import java.sql.*;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 public class AlunoControl {
 
+    private StringProperty ra = new SimpleStringProperty();
+    private StringProperty nome = new SimpleStringProperty();
+    private StringProperty idade = new SimpleStringProperty();
+    private ObjectProperty<LocalDate> nascimento = new SimpleObjectProperty<>();
+
+    private UUID alunoId;
+
     private ObservableList<Aluno> alunos = FXCollections.observableArrayList();
 
-    public void adicionar(Aluno a) {
-        System.out.println("ADICIONAR");
-        if (a.getNome() != null && !a.getNome().isEmpty())
-            alunos.add(a);
+    public AlunoControl() {
+        loadAlunos();
     }
 
-    public List<Aluno> pesqusarPorNome(String nome) {
-        ArrayList<Aluno> pesquisa = new ArrayList<>();
-        for (Aluno a : alunos) {
-            if (a.getNome() != null && a.getNome().contains(nome)) {
-                pesquisa.add(a);
+    private void loadAlunos() {
+        String sql = """
+                SELECT 
+                    id,
+                    ra,
+                    nome,
+                    idade,
+                    nascimento
+                FROM aluno;
+                """;
+
+        List<Aluno> listAlunos = new ArrayList<>();
+        try (Connection c = connect();
+             PreparedStatement ps = c.prepareStatement(sql);
+        ) {
+            ResultSet rs = ps.executeQuery();
+            while (rs.next()) {
+                Aluno aluno = new Aluno();
+                aluno.setId(UUID.fromString(rs.getString("id")));
+                aluno.setRa(rs.getString("ra"));
+                aluno.setNome(rs.getString("nome"));
+
+                Date dt = rs.getDate("nascimento");
+                if (dt != null) {
+                    aluno.setNascimento(dt.toLocalDate());
+                } else {
+                    aluno.setNascimento(null);
+                }
+
+                listAlunos.add(aluno);
             }
+        } catch (Exception e) {
+            showError(e);
         }
-        return pesquisa;
+        alunos.setAll(listAlunos);
+    }
+
+    public void inserir() {
+        Aluno aluno = toEntity();
+
+        String sql = """
+                INSERT INTO aluno
+                    (id, ra, nome, idade, nascimento)
+                VALUES
+                    (?, ? ,? ,? ,?);
+                """;
+
+        try (Connection c = connect();
+             PreparedStatement ps = c.prepareStatement(sql)
+        ) {
+            ps.setString(1, aluno.getId().toString());
+            ps.setString(2, aluno.getRa());
+            ps.setString(3, aluno.getNome());
+
+            if (aluno.getIdade() != null) {
+                ps.setInt(4, aluno.getIdade());
+            } else {
+                ps.setNull(4, Types.INTEGER);
+            }
+            if (aluno.getNascimento() != null) {
+                ps.setDate(5, Date.valueOf(aluno.getNascimento()));
+            } else {
+                ps.setNull(5, Types.DATE);
+            }
+
+            ps.executeUpdate();
+
+        } catch (Exception e) {
+            showError(e);
+        } finally {
+            loadAlunos();
+        }
+    }
+
+    public void atualizar() {
+        Aluno aluno = toEntity();
+
+        String sql = """
+                UPDATE aluno
+                SET
+                    ra = ?,
+                    nome = ?,
+                    idade = ?,
+                    nascimento = ?
+                WHERE
+                    id = ?;
+                """;
+
+        try (Connection c = connect();
+             PreparedStatement ps = c.prepareStatement(sql)
+        ) {
+            ps.setString(1, aluno.getRa());
+            ps.setString(2, aluno.getNome());
+
+            if (aluno.getIdade() != null) {
+                ps.setInt(3, aluno.getIdade());
+            } else {
+                ps.setNull(3, Types.INTEGER);
+            }
+            if (aluno.getNascimento() != null) {
+                ps.setDate(4, Date.valueOf(aluno.getNascimento()));
+            } else {
+                ps.setNull(4, Types.DATE);
+            }
+
+            ps.setString(5, aluno.getId().toString());
+
+            ps.executeUpdate();
+
+        } catch (Exception e) {
+            showError(e);
+        } finally {
+            loadAlunos();
+        }
+    }
+
+    public void remover() {
+        Aluno aluno = toEntity();
+        String sql = """
+                DELETE FROM aluno
+                WHERE id = ?;
+                """;
+
+        try (Connection c = connect();
+             PreparedStatement ps = c.prepareStatement(sql)
+        ) {
+            ps.setString(1, aluno.getId().toString());
+
+            ps.executeUpdate();
+
+        } catch (Exception e) {
+            showError(e);
+        } finally {
+            loadAlunos();
+        }
+    }
+
+    public void pesquisarRa() {
+        String sql = """
+                SELECT 
+                    id,
+                    ra,
+                    nome,
+                    idade,
+                    nascimento
+                FROM aluno
+                WHERE ra = ?;
+                """;
+
+        try (Connection c = connect();
+             PreparedStatement ps = c.prepareStatement(sql);
+        ) {
+            ps.setString(1, ra.get());
+            ResultSet rs = ps.executeQuery();
+
+            Aluno aluno = new Aluno();
+            if (rs.next()) {
+                aluno.setId(UUID.fromString(rs.getString("id")));
+                aluno.setRa(rs.getString("ra"));
+                aluno.setNome(rs.getString("nome"));
+
+                Date dt = rs.getDate("nascimento");
+                if (dt != null) {
+                    aluno.setNascimento(dt.toLocalDate());
+                } else {
+                    aluno.setNascimento(null);
+                }
+            }
+            fromEntity(aluno);
+        } catch (Exception e) {
+            showError(e);
+        } finally {
+            loadAlunos();
+        }
+    }
+
+    private void fromEntity(Aluno aluno) {
+        if (aluno.getId() == null) aluno.setId(UUID.randomUUID());
+        this.alunoId = aluno.getId();
+        this.ra.setValue(aluno.getRa());
+        this.nome.setValue(aluno.getNome());
+        this.idade.setValue(String.valueOf(aluno.getIdade()));
+        this.nascimento.setValue(aluno.getNascimento());
+    }
+
+    private Aluno toEntity() {
+        Aluno aluno = new Aluno();
+        aluno.setId(alunoId == null ? UUID.randomUUID() : alunoId);
+        aluno.setRa(ra.get() == null || ra.get().isEmpty() ? "" : ra.get());
+        aluno.setNome(nome.get() == null || nome.get().isEmpty() ? "" : nome.get());
+        aluno.setNascimento(nascimento.get());
+        return aluno;
+    }
+
+    public void showError(Exception e) {
+        Alert alert = new Alert(Alert.AlertType.ERROR);
+        e.printStackTrace();
+
+        if (e instanceof SQLException sqlEx) {
+            alert.setTitle("Erro de Banco de Dados");
+            if (sqlEx.getErrorCode() == 1062) {
+                alert.setContentText("Erro: Este CPF ou E-mail já está cadastrado.");
+            } else {
+                alert.setContentText("Falha na conexão: " + sqlEx.getMessage());
+            }
+        } else if (e instanceof IllegalArgumentException) {
+            alert.setTitle("Dados Inválidos");
+            alert.setContentText(e.getMessage());
+        } else {
+            alert.setTitle("Erro");
+            alert.setContentText("Um erro inesperado ocorreu: " + e.getMessage());
+        }
+        alert.showAndWait();
+    }
+
+    public Connection connect() throws ClassNotFoundException, SQLException {
+        String hostname = "localhost";
+        String porta = "3306";
+        String dbName = "aluno";
+        String user = "root";
+        String senha = "123456";
+
+        Class.forName("org.mariadb.jdbc.Driver");
+
+        String url = String.format(
+                "jdbc:mariadb://%s:%s/%s?allowPublicKeyRetrieval=true&useSSL=false",
+                hostname, porta, dbName
+        );
+
+        return DriverManager.getConnection(url, user, senha);
+    }
+
+    public String getRa() {
+        return ra.get();
+    }
+
+    public StringProperty raProperty() {
+        return ra;
+    }
+
+    public void setRa(String ra) {
+        this.ra.set(ra);
+    }
+
+    public String getNome() {
+        return nome.get();
+    }
+
+    public StringProperty nomeProperty() {
+        return nome;
+    }
+
+    public void setNome(String nome) {
+        this.nome.set(nome);
+    }
+
+    public String getIdade() {
+        return idade.get();
+    }
+
+    public StringProperty idadeProperty() {
+        return idade;
+    }
+
+    public void setIdade(String idade) {
+        this.idade.set(idade);
+    }
+
+    public LocalDate getNascimento() {
+        return nascimento.get();
+    }
+
+    public ObjectProperty<LocalDate> nascimentoProperty() {
+        return nascimento;
+    }
+
+    public void setNascimento(LocalDate nascimento) {
+        this.nascimento.set(nascimento);
+    }
+
+    public UUID getAlunoId() {
+        return alunoId;
+    }
+
+    public void setAlunoId(UUID alunoId) {
+        this.alunoId = alunoId;
     }
 
     public ObservableList<Aluno> getAlunos() {

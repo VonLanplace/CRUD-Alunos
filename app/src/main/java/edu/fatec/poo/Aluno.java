@@ -1,9 +1,10 @@
 package edu.fatec.poo;
 
 import java.time.LocalDate;
+import java.util.UUID;
 
 public class Aluno {
-    private Long id;
+    private UUID id;
     private String ra;
     private String nome;
     private LocalDate nascimento;
@@ -11,18 +12,18 @@ public class Aluno {
     public Aluno() {
     }
 
-    public Aluno(Long id, String ra, String nome, LocalDate nascimento) {
+    public Aluno(UUID id, String ra, String nome, LocalDate nascimento) {
         this.id = id;
         this.ra = ra;
         this.nome = nome;
         this.nascimento = nascimento;
     }
 
-    public Long getId() {
+    public UUID getId() {
         return id;
     }
 
-    public void setId(Long id) {
+    public void setId(UUID id) {
         this.id = id;
     }
 
@@ -50,13 +51,8 @@ public class Aluno {
         this.nascimento = nascimento;
     }
 
-    @Override
-    public String toString() {
-        return "Aluno{" +
-                "id=" + id +
-                ", ra='" + ra + '\'' +
-                ", nome='" + nome + '\'' +
-                ", nascimento=" + nascimento +
-                '}';
+    public Integer getIdade() {
+        if (this.nascimento == null) return null;
+        return (int) java.time.temporal.ChronoUnit.YEARS.between(this.nascimento, LocalDate.now());
     }
 }
