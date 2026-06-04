@@ -23,6 +23,8 @@ public class AlunoControl {
     private ObservableList<Aluno> alunos = FXCollections.observableArrayList();
 
     public AlunoControl() {
+        createDatabase();
+        createTable();
         loadAlunos();
     }
 
@@ -146,13 +148,13 @@ public class AlunoControl {
         Aluno aluno = toEntity();
         String sql = """
                 DELETE FROM aluno
-                WHERE id = ?;
+                WHERE ra = ?;
                 """;
 
         try (Connection c = connect();
              PreparedStatement ps = c.prepareStatement(sql)
         ) {
-            ps.setString(1, aluno.getId().toString());
+            ps.setString(1, aluno.getRa());
 
             ps.executeUpdate();
 
@@ -213,7 +215,8 @@ public class AlunoControl {
 
     private Aluno toEntity() {
         Aluno aluno = new Aluno();
-        aluno.setId(alunoId == null ? UUID.randomUUID() : alunoId);
+        alunoId = (alunoId == null ? UUID.randomUUID() : alunoId);
+        aluno.setId(alunoId);
         aluno.setRa(ra.get() == null || ra.get().isEmpty() ? "" : ra.get());
         aluno.setNome(nome.get() == null || nome.get().isEmpty() ? "" : nome.get());
         aluno.setNascimento(nascimento.get());
@@ -246,7 +249,7 @@ public class AlunoControl {
         String porta = "3306";
         String dbName = "aluno";
         String user = "root";
-        String senha = "123456";
+        String senha = "12345678";
 
         Class.forName("org.mariadb.jdbc.Driver");
 
@@ -256,6 +259,49 @@ public class AlunoControl {
         );
 
         return DriverManager.getConnection(url, user, senha);
+    }
+
+    public void createDatabase() {
+        String sql = "CREATE DATABASE IF NOT EXISTS aluno;";
+
+        String urlServidor = "jdbc:mariadb://localhost:3306/?allowPublicKeyRetrieval=true&useSSL=false";
+        String user = "root";
+        String senha = "12345678";
+
+        try {
+            Class.forName("org.mariadb.jdbc.Driver");
+            try (Connection c = DriverManager.getConnection(urlServidor, user, senha);
+                 PreparedStatement ps = c.prepareStatement(sql)) {
+
+                ps.executeUpdate();
+            }
+        } catch (Exception e) {
+            showError(e);
+            System.exit(0);
+        }
+    }
+
+    public void createTable() {
+        String sql = """
+                CREATE TABLE IF NOT EXISTS aluno (
+                    id VARCHAR(36) NOT NULL,
+                    ra VARCHAR(5) NOT NULL UNIQUE,
+                    nome VARCHAR(100) NOT NULL,
+                    idade INT,
+                    nascimento DATE,
+                    PRIMARY KEY (id)
+                );
+                """;
+
+        try (Connection c = connect();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+
+            ps.executeUpdate();
+
+        } catch (Exception e) {
+            showError(e);
+            System.exit(0);
+        }
     }
 
     public String getRa() {
